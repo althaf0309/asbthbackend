@@ -10,6 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { aiCourseLongHtml, logisticsLongHtml } from "./longContent.js";
 import { PYTHON_HERO, PYTHON_LABEL, PYTHON_PRIMARY_SLUG, PYTHON_SEGMENT, pythonDescription, pythonPageHeroImage, pythonPagePath, pythonPageSections, pythonSkills } from "./pythonContent.js";
+import { relatedPages } from "./relatedPages.js";
 import { aiCourseForTopic, answersHtml, answersJsonLd, courseAnswers, courseFacts, topicAnswers, topicFacts, courseSeo, guidePageSeo, keywordAnswers, keywordCoursePageSeo, keywordSeo, locationCourseName, locationCourseSeo, topicPageDescription, topicPageTitle } from "./answers.js";
 import { describeDevice, formatLocation, isBotUserAgent, lookupLocation } from "./geo.js";
 
@@ -214,6 +215,13 @@ const publicReadLimiter = makeLimiter({
 });
 
 app.use("/api/", publicReadLimiter, apiLimiter);
+
+// robots.txt lets crawlers fetch the public read APIs so they can render pages;
+// this keeps the raw JSON itself out of search results.
+app.use("/api/", (_req, res, next) => {
+  res.setHeader("X-Robots-Tag", "noindex");
+  next();
+});
 
 /** Clears every limiter bucket. Used by tests; harmless in production. */
 const resetRateLimits = () => {
@@ -994,7 +1002,7 @@ const logisticsPageImage = (page) => {
 
 // Last date the generated SEO page content changed. Google trusts lastmod only
 // when it is accurate, so bump this whenever these templates or data change.
-const GENERATED_CONTENT_UPDATED = "2026-11-12";
+const GENERATED_CONTENT_UPDATED = "2026-12-07";
 
 const staticSitemapRoutes = [
   { loc: "/", priority: "1.0", changefreq: "weekly" },
@@ -1150,7 +1158,7 @@ const renderSeoHtml = async ({
   for (const block of [].concat(jsonLd || [])) {
     html = html.replace(
       "</head>",
-      `    <script type="application/ld+json" data-server-json-ld="true">${JSON.stringify(block).replace(/</g, "\\u003c")}</script>\n  </head>`
+      () => `    <script type="application/ld+json" data-server-json-ld="true">${JSON.stringify(block).replace(/</g, "\\u003c")}</script>\n  </head>`
     );
   }
 
@@ -1159,12 +1167,37 @@ const renderSeoHtml = async ({
   if (visibleHtml) {
     html = html.replace(
       /<div\s+id=["']root["']\s*>\s*<\/div>/i,
-      `<div id="root">${visibleHtml}</div>`,
+      () => `<div id="root">${visibleHtml}</div>`,
+    );
+  }
+
+  // The API responses this page's React code asks for. Embedding them means the
+  // page never depends on a second request: Googlebot was refused /api/ and saw
+  // "not found" pages where the course should be.
+  const data = noindex ? {} : await pageData(canonicalPath);
+  if (Object.keys(data).length) {
+    html = html.replace(
+      "</body>",
+      () => `<script type="application/json" id="asb-page-data">${JSON.stringify(data).replace(/</g, "\\u003c")}</script>\n</body>`,
     );
   }
 
   return html;
 };
+
+// The menu and footer links React draws, so crawlers that do not run JavaScript
+// (most AI assistants) can also reach every section from every page.
+const SITE_LINKS = [
+  ["/", "Home"], ["/about", "About"], ["/courses", "All courses"], ["/courses/erp", "ERP courses"],
+  ["/courses/programming", "Programming courses"], ["/courses/ai", "AI courses"], ["/courses/management", "Management courses"],
+  ["/courses/internship", "Internship programs"], ["/ai-courses", "AI courses in Kerala"],
+  ["/course-training/python-full-stack", "Python full stack course in Kerala"],
+  ["/course-training/Diploma-in-Logistics-and-Supply-Chain-Management", "Diploma in Logistics and Supply Chain Management"],
+  ["/course-training/Diploma-in-warehouse-Management", "Diploma in Warehouse Management"],
+  ["/training", "Training programmes"], ["/locations/kerala", "Course locations in Kerala"], ["/reviews", "Student reviews"],
+  ["/faq", "FAQ"], ["/blog", "Blog"], ["/apply", "Apply"], ["/contact", "Contact"], ["/terms-and-conditions", "Terms and conditions"],
+];
+const SITE_NAV = `<nav aria-label="Site"><ul>${SITE_LINKS.map(([href, label]) => `<li><a href="${href}">${label}</a></li>`).join("")}</ul></nav>`;
 
 const pageShell = ({ heading, intro, body = "", links = [] }) => `
 <main data-server-rendered="true" style="max-width:72rem;margin:0 auto;padding:8rem 1.5rem 4rem;font-family:system-ui,sans-serif">
@@ -1172,7 +1205,7 @@ const pageShell = ({ heading, intro, body = "", links = [] }) => `
   ${intro ? `<p>${escapeHtml(intro)}</p>` : ""}
   ${body}
   ${links.length ? `<nav aria-label="Related pages"><ul>${links.map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`).join("")}</ul></nav>` : ""}
-</main>`;
+</main>${SITE_NAV}`;
 
 const catalogueShell = ({ heading, intro, items, prefix }) =>
   pageShell({
@@ -1629,6 +1662,7 @@ const renderHomeBody = async () => {
     htmlSection("Why Choose ASB Training Hub?", `<ul>${HOME_WHY_CHOOSE.map(([t, d]) => `<li><strong>${escapeHtml(t)}</strong>: ${escapeHtml(d)}</li>`).join("")}</ul>`),
     htmlSection("Internship + Placement Support", htmlParagraphs("Get hands-on industry experience with our internship programs. We partner with 200+ companies to ensure your career takes off.")),
     htmlSection("Specialised learning paths", htmlLinkList([
+      { href: `/course-training/${PYTHON_SEGMENT}`, label: "Python full stack development course in Kerala" },
       { href: "/ai-courses", label: "AI courses in Kerala", note: "Generative AI, Agentic AI, LLM, RAG and MCP learning paths" },
       { href: logisticsFamilyPath("logistics"), label: "Diploma in Logistics and Supply Chain Management" },
       { href: logisticsFamilyPath("warehouse"), label: "Diploma in Warehouse Management" },
@@ -1722,6 +1756,11 @@ const STATIC_PAGES = {
     description: "Contact ASB Training Hub in Kazhakootam, Trivandrum for course admissions, counselling, demo classes and training enquiries.",
     heading: "Contact ASB Training Hub",
     intro: "Call +91 87147 73304, email info@asbtraininghub.com, or visit near Technopark Phase 1 in Kazhakootam, Trivandrum.",
+    body: [
+      htmlSection("Visit the campus", htmlParagraphs("ASB Training Hub, 105-2, The Atomic, Near Technopark Phase 1, Kazhakootam, Trivandrum, Kerala 695581. Open Monday to Saturday, 9:00 AM to 6:00 PM.")),
+      htmlSection("Call, WhatsApp or email", htmlParagraphs("Phone and WhatsApp: +91 87147 73304. Email: info@asbtraininghub.com. Ask about the syllabus, current fee, eligibility, batch timings and the next start date for any course.")),
+      htmlSection("Learning from outside Trivandrum", htmlParagraphs("Learners in other Kerala districts join through live-online batches. Tell the admissions team where you live and your preferred timing, and they will confirm which courses have an online batch.")),
+    ].join(""),
   },
   "/apply": {
     title: "Apply Now | ASB Training Hub Course Admission",
@@ -1836,9 +1875,9 @@ app.get("/ai-courses/:slug", async (req, res, next) => {
   }
 });
 app.get("/ai-guides",async(_req,res,next)=>{try{const html=await renderSeoHtml({title:"AI Learning Guides and FAQs | ASB Training Hub",description:"Browse 162 AI keyword guides and direct answers covering Generative AI, Agentic AI, tools, careers and training.",keywords:"AI guides, AI FAQs, AI courses Kerala",canonicalPath:"/ai-guides",image:"/images/ai-course-hub.webp",visibleHtml:catalogueShell({heading:"AI Keywords, Guides and FAQs",intro:"Complete learning library covering AI course searches, technologies and frequently asked questions.",items:AI_GUIDES,prefix:"/ai-guides"}),jsonLd:{"@context":"https://schema.org","@type":"ItemList",name:"AI learning guides",numberOfItems:AI_GUIDES.length,itemListElement:AI_GUIDES.map((g,i)=>({"@type":"ListItem",position:i+1,name:g.title,url:`${SITE_URL}/ai-guides/${g.slug}`}))}});res.type("html").send(html)}catch(e){next(e)}});
-app.get("/ai-guides/:slug",async(req,res,next)=>{try{const g=AI_GUIDES.find(x=>x.slug===req.params.slug);if(!g)return next();const topic=await topicPageAnswers(g.title,g.kind==="question");const path=`/ai-guides/${g.slug}`,question=g.kind==="question",answer=question?`${g.title.replace(/\?$/,"")} depends on the learner's starting point, goals and selected programme. Compare syllabus depth, practical projects, trainer support, delivery mode and transparent career support before enrolling.`:`${g.title} is best learned through foundations, guided practice and complete projects that demonstrate application, evaluation and career relevance.`;const html=await renderSeoHtml({title:guidePageSeo(g).title,description:guidePageSeo(g).description,keywords:`${g.title}, AI course Kerala, ASB Training Hub`,canonicalPath:path,image:"/images/ai-course-hub.webp",visibleHtml:detailShell({heading:g.title,intro:g.description,content:`<h2>${question?"Direct answer":`Understanding ${escapeHtml(g.title)}`}</h2><p>${escapeHtml(answer)}</p><h2>What to evaluate</h2><p>Review learning outcomes, prerequisites, practical exercises, trainer feedback, delivery mode and project quality. Build a complete project and document the problem, decisions, evaluation and result.</p>${topic?answersHtml(topic.facts,topic.answers):""}`,sections:[{title:"A practical learning approach",items:["Start with the required foundations","Practise with guided exercises","Build a complete portfolio project","Review results and improve"]}],links:[{href:"/ai-guides",label:"All AI guides and FAQs"},{href:`/ai-courses/${g.parent}`,label:"Related complete learning path"},{href:"/contact",label:"Request course guidance"}]}),jsonLd:[breadcrumbList([{name:"Home",path:"/"},{name:"AI guides",path:"/ai-guides"},{name:g.title,path}]),...(question?[]:[{"@context":"https://schema.org","@type":"TechArticle",headline:g.title,description:g.description,author:{"@type":"Organization",name:"ASB Training Hub"}}]),...answersJsonLd(`${SITE_URL}${path}`,topic?.answers||[],question?[{q:g.title,a:answer}]:[])]});res.type("html").send(html)}catch(e){next(e)}});
+app.get("/ai-guides/:slug",async(req,res,next)=>{try{const g=AI_GUIDES.find(x=>x.slug===req.params.slug);if(!g)return next();const topic=await topicPageAnswers(g.title,g.kind==="question");const path=`/ai-guides/${g.slug}`,question=g.kind==="question",answer=question?`${g.title.replace(/\?$/,"")} depends on the learner's starting point, goals and selected programme. Compare syllabus depth, practical projects, trainer support, delivery mode and transparent career support before enrolling.`:`${g.title} is best learned through foundations, guided practice and complete projects that demonstrate application, evaluation and career relevance.`;const html=await renderSeoHtml({title:guidePageSeo(g).title,description:guidePageSeo(g).description,keywords:`${g.title}, AI course Kerala, ASB Training Hub`,canonicalPath:path,image:"/images/ai-course-hub.webp",visibleHtml:detailShell({heading:g.title,intro:g.description,content:`<h2>${question?"Direct answer":`Understanding ${escapeHtml(g.title)}`}</h2><p>${escapeHtml(answer)}</p><h2>What to evaluate</h2><p>Review learning outcomes, prerequisites, practical exercises, trainer feedback, delivery mode and project quality. Build a complete project and document the problem, decisions, evaluation and result.</p>${topic?answersHtml(topic.facts,topic.answers):""}`,sections:[{title:"A practical learning approach",items:["Start with the required foundations","Practise with guided exercises","Build a complete portfolio project","Review results and improve"]}],links:[...relatedPages(AI_GUIDES,g,x=>x.parent===g.parent,6).map(x=>({href:`/ai-guides/${x.slug}`,label:x.title})),{href:"/ai-guides",label:"All AI guides and FAQs"},{href:`/ai-courses/${g.parent}`,label:"Related complete learning path"},{href:"/contact",label:"Request course guidance"}]}),jsonLd:[breadcrumbList([{name:"Home",path:"/"},{name:"AI guides",path:"/ai-guides"},{name:g.title,path}]),...(question?[]:[{"@context":"https://schema.org","@type":"TechArticle",headline:g.title,description:g.description,author:{"@type":"Organization",name:"ASB Training Hub"}}]),...answersJsonLd(`${SITE_URL}${path}`,topic?.answers||[],question?[{q:g.title,a:answer}]:[])]});res.type("html").send(html)}catch(e){next(e)}});
 app.get("/keyword-courses",async(_req,res,next)=>{try{const html=await renderSeoHtml({title:"Complete AI Keyword Course Catalogue | ASB Training Hub",description:"Explore 126 separate course pages covering AI training, certification, tools, automation and career-focused learning.",keywords:"AI course catalogue Kerala, Generative AI courses, Agentic AI courses",canonicalPath:"/keyword-courses",image:"/images/ai-course-hub.webp",visibleHtml:catalogueShell({heading:"AI Keyword Course Catalogue",intro:"Separate course-format pages based on every non-question keyword in the complete AI list.",items:KEYWORD_COURSES,prefix:"/keyword-courses"}),jsonLd:{"@context":"https://schema.org","@type":"ItemList",name:"AI keyword course catalogue",numberOfItems:KEYWORD_COURSES.length,itemListElement:KEYWORD_COURSES.map((c,i)=>({"@type":"ListItem",position:i+1,name:c.title,url:`${SITE_URL}/keyword-courses/${c.slug}`}))}});res.type("html").send(html)}catch(e){next(e)}});
-app.get("/keyword-courses/:slug",async(req,res,next)=>{try{const c=KEYWORD_COURSES.find(x=>x.slug===req.params.slug);if(!c)return next();const topic=await topicPageAnswers(c.title,false);const path=`/keyword-courses/${c.slug}`,modules=[`Foundations of ${c.title}`,`Practical tools and workflows for ${c.title}`,"Applied exercises and guided implementation","Project development, evaluation and presentation"];const html=await renderSeoHtml({title:keywordCoursePageSeo(c).title,description:keywordCoursePageSeo(c).description,keywords:`${c.title}, ${c.title} course Kerala, AI training`,canonicalPath:path,image:"/images/ai-course-hub.webp",visibleHtml:detailShell({heading:c.title,intro:c.description,content:`<h2>Course overview</h2><p>This focused course develops a practical understanding of ${escapeHtml(c.title)}. Learning progresses from foundations through guided exercises to an applied project, with feedback connecting the topic to realistic workflows and career goals.</p><h2>Practical projects</h2><p>Learners complete a guided workflow, an application prototype and a documented portfolio capstone.</p>${topic?answersHtml(topic.facts,topic.answers):""}`,sections:[{title:"Course modules",items:modules},{title:"Who can join",items:["Students and graduates","Developers and technology professionals","Working professionals and business teams","Career changers seeking practical AI skills"]}],links:[{href:"/keyword-courses",label:"All keyword course pages"},{href:`/ai-courses/${c.parent}`,label:"Related complete AI pathway"},{href:"/contact",label:"Request syllabus and fees"}]}),jsonLd:[breadcrumbList([{name:"Home",path:"/"},{name:"Keyword courses",path:"/keyword-courses"},{name:c.title,path}]),{"@context":"https://schema.org","@type":"Course",name:c.title,description:c.description,url:`${SITE_URL}${path}`,teaches:modules,provider:{"@type":"EducationalOrganization","@id":`${SITE_URL}/#organization`,name:"ASB Training Hub"},hasCourseInstance:[{"@type":"CourseInstance",courseMode:"blended"}]},...answersJsonLd(`${SITE_URL}${path}`,topic?.answers||[])]});res.type("html").send(html)}catch(e){next(e)}});
+app.get("/keyword-courses/:slug",async(req,res,next)=>{try{const c=KEYWORD_COURSES.find(x=>x.slug===req.params.slug);if(!c)return next();const topic=await topicPageAnswers(c.title,false);const path=`/keyword-courses/${c.slug}`,modules=[`Foundations of ${c.title}`,`Practical tools and workflows for ${c.title}`,"Applied exercises and guided implementation","Project development, evaluation and presentation"];const html=await renderSeoHtml({title:keywordCoursePageSeo(c).title,description:keywordCoursePageSeo(c).description,keywords:`${c.title}, ${c.title} course Kerala, AI training`,canonicalPath:path,image:"/images/ai-course-hub.webp",visibleHtml:detailShell({heading:c.title,intro:c.description,content:`<h2>Course overview</h2><p>This focused course develops a practical understanding of ${escapeHtml(c.title)}. Learning progresses from foundations through guided exercises to an applied project, with feedback connecting the topic to realistic workflows and career goals.</p><h2>Practical projects</h2><p>Learners complete a guided workflow, an application prototype and a documented portfolio capstone.</p>${topic?answersHtml(topic.facts,topic.answers):""}`,sections:[{title:"Course modules",items:modules},{title:"Who can join",items:["Students and graduates","Developers and technology professionals","Working professionals and business teams","Career changers seeking practical AI skills"]}],links:[...relatedPages(KEYWORD_COURSES,c,x=>x.parent===c.parent,6).map(x=>({href:`/keyword-courses/${x.slug}`,label:x.title})),{href:"/keyword-courses",label:"All keyword course pages"},{href:`/ai-courses/${c.parent}`,label:"Related complete AI pathway"},{href:"/contact",label:"Request syllabus and fees"}]}),jsonLd:[breadcrumbList([{name:"Home",path:"/"},{name:"Keyword courses",path:"/keyword-courses"},{name:c.title,path}]),{"@context":"https://schema.org","@type":"Course",name:c.title,description:c.description,url:`${SITE_URL}${path}`,teaches:modules,provider:{"@type":"EducationalOrganization","@id":`${SITE_URL}/#organization`,name:"ASB Training Hub"},hasCourseInstance:[{"@type":"CourseInstance",courseMode:"blended"}]},...answersJsonLd(`${SITE_URL}${path}`,topic?.answers||[])]});res.type("html").send(html)}catch(e){next(e)}});
 
 // Place names the React page recognises in a keyword title (SeoAiCourses.tsx).
 const SEO_AI_PLACES = ["Thiruvananthapuram","Trivandrum","Kazhakootam","Kazhakkottam","Technopark","Kollam","Pathanamthitta","Alappuzha","Alleppey","Kottayam","Idukki","Kochi","Ernakulam","Kakkanad","Thrissur","Palakkad","Malappuram","Kozhikode","Calicut","Wayanad","Kannur","Kasaragod","Kerala"];
@@ -1851,82 +1890,136 @@ const topicPageAnswers = async (title, question) => {
   return { url: null, facts: courseFacts(course, place), answers: keywordAnswers(page, course, place) };
 };
 
-// The same facts and answers the server renders, for the React pages.
-const sendAnswers = (res, facts, answers, seo) => {
-  res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
-  res.json({ facts, answers, seo });
-};
+// The same facts and answers the server renders, for the React pages. Each
+// resolver takes the path after /api/answers/<kind>/ and returns null when the
+// page does not exist.
+const publishedCourse = async (slug) => (await readCourses()).find((c) => c.slug === slug && c.published !== false);
+const keywordPageAnswers = (page, course, place) => page && course
+  ? { facts: courseFacts(course, place), answers: keywordAnswers(page, course, place), seo: keywordSeo(page, course, place) }
+  : null;
 
-app.get("/api/answers/course/:slug", async (req, res, next) => {
-  try {
-    const course = (await readCourses()).find((c) => c.slug === req.params.slug && c.published !== false);
-    if (!course) return res.status(404).json({ error: "Course not found." });
-    sendAnswers(res, courseFacts(course), courseAnswers(course), courseSeo(course));
-  } catch (error) { next(error); }
-});
-
-app.get("/api/answers/keyword/:family/:slug", async (req, res, next) => {
-  try {
-    const family = logisticsFamilyFromSegment(req.params.family);
-    const page = SEO_LOGISTICS_PAGES.find((item) => item.family === family && item.slug === req.params.slug);
-    const course = page && (await keywordCourse(family));
-    if (!course) return res.status(404).json({ error: "Page not found." });
-    sendAnswers(res, courseFacts(course, page.location), keywordAnswers(page, course, page.location), keywordSeo(page, course, page.location));
-  } catch (error) { next(error); }
-});
-
-app.get("/api/answers/python/:slug", async (req, res, next) => {
-  try {
-    const page = SEO_PYTHON_PAGES.find((item) => item.slug === req.params.slug);
-    const course = page && (await keywordCourse("python"));
-    if (!course) return res.status(404).json({ error: "Page not found." });
-    sendAnswers(res, courseFacts(course, page.location), keywordAnswers(page, course, page.location), keywordSeo(page, course, page.location));
-  } catch (error) { next(error); }
-});
-
-app.get("/api/answers/location/:district/:slug", async (req, res, next) => {
-  try {
-    const location = LOCATION_PAGES.find((item) => item.slug === req.params.district);
-    const course = location && (await readCourses()).find((item) => item.slug === req.params.slug && item.published !== false);
-    if (!course) return res.status(404).json({ error: "Page not found." });
+const ANSWER_RESOLVERS = {
+  course: async (slug) => {
+    const course = await publishedCourse(slug);
+    return course ? { facts: courseFacts(course), answers: courseAnswers(course), seo: courseSeo(course) } : null;
+  },
+  keyword: async (segment, slug) => {
+    const family = logisticsFamilyFromSegment(segment);
+    const page = SEO_LOGISTICS_PAGES.find((item) => item.family === family && item.slug === slug);
+    return page ? keywordPageAnswers(page, await keywordCourse(family), page.location) : null;
+  },
+  python: async (slug) => {
+    const page = SEO_PYTHON_PAGES.find((item) => item.slug === slug);
+    return page ? keywordPageAnswers(page, await keywordCourse("python"), page.location) : null;
+  },
+  ai: async (family, slug) => {
+    const page = SEO_AI_PAGES.find((item) => item.family === family && item.slug === slug);
+    const place = page && SEO_AI_PLACES.find((x) => page.title.toLowerCase().includes(x.toLowerCase()));
+    return page ? keywordPageAnswers(page, await keywordCourse(family), place) : null;
+  },
+  location: async (district, slug) => {
+    const location = LOCATION_PAGES.find((item) => item.slug === district);
+    const course = location && (await publishedCourse(slug));
+    if (!course) return null;
     const areaPage = { title: locationCourseName(course, location), intent: "course", question: false };
-    sendAnswers(res, courseFacts(course, location.name), keywordAnswers(areaPage, course, location.name), locationCourseSeo(course, location));
-  } catch (error) { next(error); }
-});
-
-app.get("/api/answers/topic/:kind/:slug", async (req, res, next) => {
-  try {
-    const record = req.params.kind === "guide" ? AI_GUIDES.find((g) => g.slug === req.params.slug)
-      : req.params.kind === "keyword-course" ? KEYWORD_COURSES.find((c) => c.slug === req.params.slug)
-        : req.params.kind === "ai-landing" ? AI_LANDING_PAGES.find((p) => p.slug === req.params.slug) : null;
+    return { facts: courseFacts(course, location.name), answers: keywordAnswers(areaPage, course, location.name), seo: locationCourseSeo(course, location) };
+  },
+  topic: async (kind, slug) => {
+    const source = { guide: AI_GUIDES, "keyword-course": KEYWORD_COURSES, "ai-landing": AI_LANDING_PAGES }[kind];
+    const record = source?.find((item) => item.slug === slug);
     const topic = record && (await topicPageAnswers(record.title, record.kind === "question"));
-    if (!topic) return res.status(404).json({ error: "Page not found." });
-    sendAnswers(res, topic.facts, topic.answers);
-  } catch (error) { next(error); }
-});
-
-app.get("/api/answers/district-topic/:district/:topic", async (req, res, next) => {
-  try {
-    const location = LOCATION_PAGES.find((item) => item.slug === req.params.district);
-    const topic = LOCATION_TOPICS.find((item) => item.slug === req.params.topic);
-    if (!location || !topic) return res.status(404).json({ error: "Page not found." });
+    return topic ? { facts: topic.facts, answers: topic.answers } : null;
+  },
+  "district-topic": async (district, topicSlug) => {
+    const location = LOCATION_PAGES.find((item) => item.slug === district);
+    const topic = LOCATION_TOPICS.find((item) => item.slug === topicSlug);
+    if (!location || !topic) return null;
     const categoryCourses = (await readCourses()).filter((course) => course.published !== false && course.category === topic.category);
     const focused = topic.slug === "generative-ai-course" ? categoryCourses.filter((course) => /generative|gen\s*ai/i.test(course.title))
       : topic.slug === "agentic-ai-course" ? categoryCourses.filter((course) => /agentic|ai agent/i.test(course.title)) : categoryCourses;
     const listed = focused.length ? focused : categoryCourses;
-    sendAnswers(res, topicFacts(topic, listed, location), topicAnswers(topic, listed, location));
+    return { facts: topicFacts(topic, listed, location), answers: topicAnswers(topic, listed, location) };
+  },
+};
+const resolveAnswers = async (answersPath) => {
+  const [kind, ...args] = answersPath.split("/");
+  if (!Object.hasOwn(ANSWER_RESOLVERS, kind) || args.length !== ANSWER_RESOLVERS[kind].length) return null;
+  return ANSWER_RESOLVERS[kind](...args);
+};
+
+app.get(["/api/answers/:kind/:a", "/api/answers/:kind/:a/:b"], async (req, res, next) => {
+  try {
+    const { kind, a, b } = req.params;
+    const data = await resolveAnswers([kind, a, b].filter(Boolean).join("/"));
+    if (!data) return res.status(404).json({ error: "Page not found." });
+    res.setHeader("Cache-Control", "public, max-age=300, must-revalidate");
+    res.json(data);
   } catch (error) { next(error); }
 });
 
-app.get("/api/answers/ai/:family/:slug", async (req, res, next) => {
-  try {
-    const page = SEO_AI_PAGES.find((item) => item.family === req.params.family && item.slug === req.params.slug);
-    const course = page && (await keywordCourse(page.family));
-    if (!course) return res.status(404).json({ error: "Page not found." });
-    const place = SEO_AI_PLACES.find((x) => page.title.toLowerCase().includes(x.toLowerCase()));
-    sendAnswers(res, courseFacts(course, place), keywordAnswers(page, course, place), keywordSeo(page, course, place));
-  } catch (error) { next(error); }
-});
+/**
+ * API responses to embed in a page, keyed by the exact URL React requests
+ * (src/lib/api.ts). A page missing here still works; it just fetches.
+ */
+const pageData = async (pagePath) => {
+  const parts = pagePath.split("/").filter(Boolean);
+  const [root, second, third, fourth, fifth] = parts;
+  const data = {};
+  const summaries = async (apiPath, category = "") => {
+    const items = (await (apiPath === "courses" ? readCourses() : readTraining())).filter((c) => c.published !== false);
+    data[`/api/${apiPath}?summary=1${category ? `&category=${category}` : ""}`] = items.filter((c) => !category || c.category === category).map(toSummary);
+  };
+  const answers = async (answersPath) => {
+    const value = await resolveAnswers(answersPath);
+    if (value) data[`/api/answers/${answersPath}`] = value;
+  };
+
+  if (!root || root === "courses" || root === "apply") await summaries("courses");
+  else if (root === "course" && second) {
+    const course = await publishedCourse(second);
+    if (course) {
+      data[`/api/courses/${second}`] = course;
+      await summaries("courses", course.category);
+      await answers(`course/${second}`);
+    }
+  } else if (root === "training") {
+    const item = second && second !== "category" && (await readTraining()).find((t) => t.slug === second && t.published !== false);
+    if (item) data[`/api/training/${second}`] = item;
+    else await summaries("training");
+  } else if (root === "blog") {
+    const posts = (await readBlogs()).filter((post) => post.published !== false);
+    if (!second) data["/api/blogs?summary=1"] = posts.map(toBlogSummary);
+    else {
+      const post = posts.find((item) => item.slug === second);
+      if (post) data[`/api/blogs/${second}`] = post;
+    }
+  } else if (root === "locations" && third) {
+    if (!fourth) await summaries("courses");
+    else if (fourth === "course") {
+      const course = await publishedCourse(fifth);
+      if (course) {
+        data[`/api/courses/${fifth}`] = course;
+        await summaries("courses", course.category);
+      }
+      await answers(`location/${third}/${fifth}`);
+    } else {
+      const topic = LOCATION_TOPICS.find((item) => item.slug === fourth);
+      if (topic) await summaries("courses", topic.category);
+      await answers(`district-topic/${third}/${fourth}`);
+    }
+  } else if (root === "ai-guides" && second) await answers(`topic/guide/${second}`);
+  else if (root === "keyword-courses" && second) await answers(`topic/keyword-course/${second}`);
+  else if (root === "ai-courses" && second) await answers(`topic/ai-landing/${second}`);
+  else if (root === "course-training" && second) {
+    if (second === PYTHON_SEGMENT) await answers(`python/${third || PYTHON_PRIMARY_SLUG}`);
+    else if (third === "ai") { if (fourth) await answers(`ai/${second}/${fourth}`); }
+    else {
+      const family = logisticsFamilyFromSegment(second);
+      if (family && second !== family) await answers(`keyword/${family}/${third || LOGISTICS_FAMILIES[family].primarySlug}`);
+    }
+  }
+  return data;
+};
 
 // RSS gives crawlers that poll feeds a direct route to new articles.
 app.get("/feed.xml", async (_req, res, next) => {
@@ -1944,7 +2037,7 @@ app.get("/feed.xml", async (_req, res, next) => {
 });
 
 app.get("/course-training/:family/ai",async(req,res,next)=>{try{const family=req.params.family;if(!["agentic","generative"].includes(family))return next();const label=family==="agentic"?"Agentic AI":"Generative AI",items=SEO_AI_PAGES.filter(p=>p.family===family),base=`/course-training/${family}/ai`;const html=await renderSeoHtml({title:`${label} Course and Training Pages | ASB Training Hub`,description:`Explore ${items.length} focused ${label} course, certification, career, location and FAQ pages.`,keywords:`${label} course Kerala, ${label} training Kerala`,canonicalPath:base,image:`/images/${family}-ai-course-hero.webp`,visibleHtml:catalogueShell({heading:`${label} Course and Training Guide`,intro:`Practical ${label} learning paths, local course guidance and direct answers.`,items:items.map(p=>({...p,description:`Course guidance for ${p.title}.`})),prefix:base}),jsonLd:{"@context":"https://schema.org","@type":"ItemList",name:`${label} course pages`,numberOfItems:items.length,itemListElement:items.map((p,i)=>({"@type":"ListItem",position:i+1,name:p.title,url:`${SITE_URL}${base}/${p.slug}`}))}});res.type("html").send(html)}catch(e){next(e)}});
-app.get("/course-training/:family/ai/:slug",async(req,res,next)=>{try{const page=SEO_AI_PAGES.find(p=>p.family===req.params.family&&p.slug===req.params.slug);if(!page)return next();const course=await keywordCourse(page.family);const label=page.family==="agentic"?"Agentic AI":"Generative AI",aiPlace=SEO_AI_PLACES.find(x=>page.title.toLowerCase().includes(x.toLowerCase())),path=`/course-training/${page.family}/ai/${page.slug}`,description=`${page.title}: practical ${label} learning with guided projects, certification support and flexible course guidance from ASB Training Hub.`,skills=page.family==="agentic"?["AI agent architecture and orchestration","Tool use, memory and workflow design","Evaluation, safety and human oversight","Practical autonomous-agent project"]:["Prompt design and model fundamentals","Text, image and multimodal workflows","Retrieval, evaluation and responsible AI","Practical generative AI project"];const answers=course?keywordAnswers(page,course,aiPlace):[];const structured=page.question?null:{"@context":"https://schema.org","@type":"Course",name:page.title,description,url:`${SITE_URL}${path}`,teaches:skills,provider:{"@type":"EducationalOrganization",name:"ASB Training Hub"},hasCourseInstance:[{"@type":"CourseInstance",courseMode:"blended"}]};const seo=course?keywordSeo(page,course,aiPlace):{title:seoPageTitle(page.title),description};const html=await renderSeoHtml({title:seo.title,description:seo.description,keywords:`${page.title}, ${label} course Kerala, practical AI training`,canonicalPath:path,image:`/images/${page.family}-ai-course-hero.webp`,visibleHtml:detailShell({heading:page.title,intro:description,content:`${course?answersHtml(courseFacts(course,aiPlace),answers):""}<h2>${page.question?"Course guidance":"Practical course overview"}</h2><p>${escapeHtml(description)} The learning path combines concepts, supervised exercises, responsible implementation and portfolio-ready outcomes.</p>${aiCourseLongHtml({title:page.title,label,place:aiPlace})}`,sections:[{title:"Skills covered",items:skills},{title:"Learning format",items:["Instructor-led explanations","Guided practical labs","Project reviews and feedback","Career-focused portfolio support"]}],links:[...SEO_AI_PAGES.filter(p=>p.family===page.family&&p.slug!==page.slug&&(aiPlace?p.title.includes(aiPlace):true)).slice(0,6).map(p=>({href:`/course-training/${p.family}/ai/${p.slug}`,label:p.title})),{href:`/course-training/${page.family}/ai`,label:`All ${label} pages`},{href:"/contact",label:"Request course details"}]}),jsonLd:[breadcrumbList([{name:"Home",path:"/"},{name:`${label} pages`,path:`/course-training/${page.family}/ai`},{name:page.title,path}]),...(structured?[structured]:[]),...(answers.length?answersJsonLd(`${SITE_URL}${path}`,answers):[])]});res.type("html").send(html)}catch(e){next(e)}});
+app.get("/course-training/:family/ai/:slug",async(req,res,next)=>{try{const page=SEO_AI_PAGES.find(p=>p.family===req.params.family&&p.slug===req.params.slug);if(!page)return next();const course=await keywordCourse(page.family);const label=page.family==="agentic"?"Agentic AI":"Generative AI",aiPlace=SEO_AI_PLACES.find(x=>page.title.toLowerCase().includes(x.toLowerCase())),path=`/course-training/${page.family}/ai/${page.slug}`,description=`${page.title}: practical ${label} learning with guided projects, certification support and flexible course guidance from ASB Training Hub.`,skills=page.family==="agentic"?["AI agent architecture and orchestration","Tool use, memory and workflow design","Evaluation, safety and human oversight","Practical autonomous-agent project"]:["Prompt design and model fundamentals","Text, image and multimodal workflows","Retrieval, evaluation and responsible AI","Practical generative AI project"];const answers=course?keywordAnswers(page,course,aiPlace):[];const structured=page.question?null:{"@context":"https://schema.org","@type":"Course",name:page.title,description,url:`${SITE_URL}${path}`,teaches:skills,provider:{"@type":"EducationalOrganization",name:"ASB Training Hub"},hasCourseInstance:[{"@type":"CourseInstance",courseMode:"blended"}]};const seo=course?keywordSeo(page,course,aiPlace):{title:seoPageTitle(page.title),description};const html=await renderSeoHtml({title:seo.title,description:seo.description,keywords:`${page.title}, ${label} course Kerala, practical AI training`,canonicalPath:path,image:`/images/${page.family}-ai-course-hero.webp`,visibleHtml:detailShell({heading:page.title,intro:description,content:`${course?answersHtml(courseFacts(course,aiPlace),answers):""}<h2>${page.question?"Course guidance":"Practical course overview"}</h2><p>${escapeHtml(description)} The learning path combines concepts, supervised exercises, responsible implementation and portfolio-ready outcomes.</p>${aiCourseLongHtml({title:page.title,label,place:aiPlace})}`,sections:[{title:"Skills covered",items:skills},{title:"Learning format",items:["Instructor-led explanations","Guided practical labs","Project reviews and feedback","Career-focused portfolio support"]}],links:[...relatedPages(SEO_AI_PAGES.filter(p=>p.family===page.family),page,p=>!aiPlace||p.title.includes(aiPlace)).map(p=>({href:`/course-training/${p.family}/ai/${p.slug}`,label:p.title})),{href:`/course-training/${page.family}/ai`,label:`All ${label} pages`},{href:"/contact",label:"Request course details"}]}),jsonLd:[breadcrumbList([{name:"Home",path:"/"},{name:`${label} pages`,path:`/course-training/${page.family}/ai`},{name:page.title,path}]),...(structured?[structured]:[]),...(answers.length?answersJsonLd(`${SITE_URL}${path}`,answers):[])]});res.type("html").send(html)}catch(e){next(e)}});
 
 const logisticsDescription = (page) => {
   const details = LOGISTICS_FAMILIES[page.family];
@@ -1961,7 +2054,7 @@ const logisticsPageLinks = (page) => {
   const isPrimary = page.slug === details.primarySlug;
   const related = isPrimary
     ? family
-    : family.filter((item) => (page.location ? item.location === page.location : item.intent === page.intent)).slice(0, 8);
+    : relatedPages(SEO_LOGISTICS_PAGES.filter((item) => item.family === page.family), page, (item) => (page.location ? item.location === page.location : item.intent === page.intent));
   const primary = SEO_LOGISTICS_PAGES.find((item) => item.family === page.family && item.slug === details.primarySlug);
   return [
     ...related.map((item) => ({ href: logisticsPagePath(item), label: item.title })),
@@ -2074,11 +2167,10 @@ const pythonPageLinks = (page) => {
   const others = SEO_PYTHON_PAGES.filter((item) => item.slug !== page.slug);
   const isPrimary = page.slug === PYTHON_PRIMARY_SLUG;
   const related = isPrimary ? others
-    : others.filter((item) => (page.location && page.location !== "Kerala" ? item.location === page.location : item.intent === page.intent)).slice(0, 8);
-  const fill = related.length >= 4 ? [] : others.filter((item) => item.intent === page.intent && !related.includes(item)).slice(0, 8 - related.length);
+    : relatedPages(SEO_PYTHON_PAGES, page, (item) => (page.location && page.location !== "Kerala" ? item.location === page.location : item.intent === page.intent));
   const primary = SEO_PYTHON_PAGES.find((item) => item.slug === PYTHON_PRIMARY_SLUG);
   return [
-    ...[...related, ...fill].map((item) => ({ href: pythonPagePath(item), label: item.title })),
+    ...related.map((item) => ({ href: pythonPagePath(item), label: item.title })),
     ...(isPrimary || !primary ? [] : [{ href: pythonPagePath(primary), label: primary.title }]),
     { href: "/course/python-full-stack", label: "Python Full Stack course details" },
     { href: "/courses/programming", label: "Programming courses" },
@@ -2259,6 +2351,7 @@ app.get("/locations/kerala/:district/course/:slug", async (req, res, next) => {
     const answers = keywordAnswers(areaPage, course, location.name);
     const description = `${course.title} for learners in ${location.name}. ${local ? "Classroom, hybrid and live online options" : "Live instructor-led online training"}, practical projects and career support.`;
     const topic = LOCATION_TOPICS.find((item) => item.category === course.category);
+    const siblings = (await readCourses()).filter((item) => item.published !== false && item.category === course.category);
     const image = `/images/locations/${location.slug}.webp`;
     const html = await renderSeoHtml({
       title: seo.title, description: seo.description,
@@ -2278,6 +2371,7 @@ app.get("/locations/kerala/:district/course/:slug", async (req, res, next) => {
           { href: locationDistrictPath(location), label: `All courses in ${location.name}` },
           ...(topic ? [{ href: locationTopicPath(location, topic), label: `${topic.name} in ${location.name}` }] : []),
           { href: `/course/${course.slug}`, label: "Main course overview" },
+          ...relatedPages(siblings, course, () => true, 6).map((item) => ({ href: localizedCoursePath(location, item), label: `${item.title} in ${location.name}` })),
           { href: "/contact", label: "Request course details" },
         ],
       }),
@@ -2977,10 +3071,13 @@ app.get("/api/admin/session", requireAdmin, (req, res) => {
   res.json({ ok: true, username: req.adminUser });
 });
 
-app.get("/api/blogs", async (_req, res, next) => {
+/** Card fields only: the listing has no use for every article's full text. */
+const toBlogSummary = ({ content, aliases, ...card }) => card;
+
+app.get("/api/blogs", async (req, res, next) => {
   try {
-    const blogs = await readBlogs();
-    res.json(blogs.filter((blog) => blog.published !== false));
+    const blogs = (await readBlogs()).filter((blog) => blog.published !== false);
+    res.json(req.query.summary === "1" ? blogs.map(toBlogSummary) : blogs);
   } catch (error) {
     next(error);
   }
