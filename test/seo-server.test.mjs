@@ -518,6 +518,10 @@ describe("internal links for keyword pages", () => {
       "/course-training/agentic/ai",
       "/course-training/generative/ai",
       "/course-training/python-full-stack",
+      "/course-training/data-science-ai",
+      "/course-training/machine-learning-ai",
+      "/course-training/deep-learning-ai",
+      "/course-training/robotics-ai",
     ]) for (const href of linksIn((await api.get(path)).body)) linked.add(href);
 
     const sitemap = String((await api.get("/sitemap.xml")).body);

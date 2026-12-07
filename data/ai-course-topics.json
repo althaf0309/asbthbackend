@@ -1,0 +1,78 @@
+[
+  {
+    "slug": "data-science-ai",
+    "courseSlug": "data-science-ai",
+    "title": "Data Science Course in Kerala",
+    "label": "Data Science + AI",
+    "description": "Learn the data science workflow from statistics, data preparation and visualization through machine learning, deployment and clear communication of results.",
+    "intro": "ASB Training Hub's Data Science + AI training combines analysis, machine learning and practical project work. The published course runs for 3–6 months and is available online and offline; ask admissions to confirm current batches and the syllabus.",
+    "modules": ["Statistics and data analysis", "Python data wrangling with Pandas", "Data visualization and SQL", "Machine learning and model selection", "Deep learning foundations", "Big data introduction and deployment"],
+    "projects": ["Exploratory analysis and dashboard", "Predictive maintenance model", "NLP analysis of social data", "Deployed analytics capstone"],
+    "audience": ["Graduates and final-year students", "Analysts building technical skills", "Professionals working with data"],
+    "faqs": [
+      {"q": "What does a data science course cover?", "a": "A practical data science path commonly covers statistics, data cleaning, analysis, visualization, SQL, machine learning, model evaluation and communicating findings. The ASB course syllabus also includes deep learning foundations and deployment topics."},
+      {"q": "How long is the Data Science + AI course at ASB?", "a": "The published course duration is 3–6 months. Contact admissions to confirm the duration and schedule for the current batch."},
+      {"q": "Can beginners join a data science course?", "a": "The published prerequisites include graduation or final-year study, commitment to attend, and basic computer skills. Ask admissions to review your background and confirm the right starting level."},
+      {"q": "What are the data science course fees in Kerala?", "a": "Fees depend on the current programme and batch. Request a current written fee breakdown, syllabus, schedule and any applicable payment terms from admissions before enrolling."},
+      {"q": "Does the data science course include internship or placement support?", "a": "The published Data Science + AI course includes an internship project and placement preparation. Confirm the current internship format, eligibility and career-support terms; a course cannot guarantee a job offer."}
+    ],
+    "intents": ["Course and training", "Fees and duration", "Eligibility and beginner guidance", "Projects and syllabus", "Internship and career preparation", "Kerala and city-specific course searches"]
+  },
+  {
+    "slug": "machine-learning-ai",
+    "courseSlug": "machine-learning",
+    "title": "Machine Learning Course in Kerala",
+    "label": "Machine Learning",
+    "description": "Build machine learning foundations with Python, supervised and unsupervised methods, feature engineering, model evaluation and deployment.",
+    "intro": "ASB Training Hub's Machine Learning Training focuses on the end-to-end workflow: prepare data, select and evaluate models, tune results and deploy an application. The published course runs for 3–6 months, with online and offline delivery options.",
+    "modules": ["Python, Pandas and NumPy for ML", "Supervised and unsupervised learning", "Feature engineering", "Model evaluation and tuning", "Ensemble methods and time series", "Model deployment with FastAPI"],
+    "projects": ["Customer churn prediction", "Credit risk scoring", "Retail demand forecasting", "Deployed machine learning API"],
+    "audience": ["Python learners and developers", "Graduates with an interest in statistics", "Analysts moving into machine learning"],
+    "faqs": [
+      {"q": "What will I learn in a machine learning course?", "a": "The ASB course covers Python for machine learning, supervised and unsupervised learning, feature engineering, evaluation, tuning, ensemble methods, time-series forecasting and API deployment."},
+      {"q": "Is Python required before joining machine learning training?", "a": "Basic Python is helpful, and the published course says Python foundations are covered from scratch. High-school mathematics and problem-solving curiosity are also listed as useful preparation."},
+      {"q": "How long is the machine learning course?", "a": "The published course duration is 3–6 months. Confirm the active batch schedule and delivery mode with admissions."},
+      {"q": "Does the course include practical projects?", "a": "The published project examples include customer churn prediction, credit risk scoring, retail demand forecasting and deploying a machine learning API."},
+      {"q": "Are internship and placement assistance included?", "a": "The published course listing indicates internship support. Ask admissions to confirm current internship eligibility and placement-support services; employment is not guaranteed."}
+    ],
+    "intents": ["Course, classes and training institute", "Fees and duration", "Beginner and Python prerequisites", "Projects and practical training", "Internship and placement support", "Kerala and city-specific course searches"]
+  },
+  {
+    "slug": "deep-learning-ai",
+    "courseSlug": "deep-learning",
+    "title": "Deep Learning Course in Kerala",
+    "label": "Deep Learning",
+    "description": "Study neural networks, computer vision, sequence models, transformers, transfer learning and GPU-based model training through applied projects.",
+    "intro": "ASB Training Hub's Deep Learning Training covers neural-network foundations and modern model architectures with practical project work. The published course runs for 3–6 months and offers online and offline delivery; ask admissions about the current syllabus and batch access to computing resources.",
+    "modules": ["Neural network foundations and optimization", "Convolutional neural networks", "RNNs, LSTMs and GRUs", "Transformers and attention", "GANs, diffusion and transfer learning", "GPU and cloud training"],
+    "projects": ["Object detection on a custom dataset", "Sentiment analysis with transformers", "Image generation with diffusion", "Speech recognition prototype"],
+    "audience": ["Machine learning practitioners", "Engineering and computing graduates", "Research-minded learners and AI developers"],
+    "faqs": [
+      {"q": "What topics are covered in deep learning training?", "a": "The published syllabus includes neural networks, optimization, CNNs, RNNs and LSTMs, transformers, GANs and diffusion models, transfer learning, and GPU or cloud training."},
+      {"q": "Should I learn machine learning before deep learning?", "a": "A foundation in Python, mathematics and basic machine learning concepts makes advanced neural-network topics easier. Contact admissions to discuss your experience and the course prerequisites."},
+      {"q": "Do I need a GPU for the deep learning course?", "a": "Ask admissions what computing resources are included in the current batch and whether learners need to arrange any separate cloud or hardware access."},
+      {"q": "What projects can I build while learning deep learning?", "a": "Published project examples include custom-dataset object detection, transformer-based sentiment analysis, image generation and a speech-recognition mini-project."},
+      {"q": "Does deep learning training include internship or placement support?", "a": "The published course listing indicates internship support. Contact admissions for current eligibility and career-support details; placement outcomes depend on the learner and available roles."}
+    ],
+    "intents": ["Course and training institute", "Fees, duration and delivery", "Beginner prerequisites", "Neural network, CNN, transformer and Python syllabus", "Projects, internship and career preparation", "Kerala and city-specific course searches"]
+  },
+  {
+    "slug": "robotics-ai",
+    "courseSlug": "robotics-ai",
+    "title": "Robotics Course in Kerala",
+    "label": "Robotics + AI",
+    "description": "Explore robotics, sensors, control, robot operating systems and computer vision through simulation and applied autonomous-system projects.",
+    "intro": "ASB Training Hub's Robotics & AI Training connects robot hardware concepts with sensing, control, computer vision and autonomous systems. The published course runs for 3–6 months, with online and offline delivery; confirm the current hardware, kit and lab arrangements with admissions.",
+    "modules": ["Robot kinematics and motion", "Sensors, actuators and control", "Computer vision for robotics", "Path planning", "Robot Operating System (ROS)", "Reinforcement learning and autonomous systems"],
+    "projects": ["Line-following robot with computer vision", "Voice-controlled robotic arm", "Autonomous wheeled robot in Gazebo", "Autonomous robot capstone"],
+    "audience": ["Engineering and robotics students", "Automation professionals", "AI learners interested in autonomous systems"],
+    "faqs": [
+      {"q": "What does a robotics course teach?", "a": "The published course covers robot kinematics, sensor integration, actuators and control, computer vision, path planning, ROS, an introduction to reinforcement learning and an autonomous-robot capstone."},
+      {"q": "Does robotics training include hands-on projects?", "a": "The published projects include a line-following robot, a voice-controlled arm, an autonomous wheeled robot in Gazebo and a capstone. Confirm the current batch's hardware and lab format with admissions."},
+      {"q": "Can beginners learn robotics?", "a": "Your suitable starting point depends on your experience with programming, electronics and mathematics. Share your background with admissions to confirm prerequisites and available foundation support."},
+      {"q": "How long is the robotics course?", "a": "The published course duration is 3–6 months. Confirm the current schedule and whether each practical session is classroom-based, online or simulation-based."},
+      {"q": "Does the robotics course include internship opportunities?", "a": "The published course listing indicates internship support. Ask admissions about current eligibility, project or lab arrangements and career-support terms; no job outcome is guaranteed."}
+    ],
+    "intents": ["Robotics course, classes and institute", "Fees, duration and delivery", "Beginner and student eligibility", "Arduino, Raspberry Pi, ROS and automation topics", "Practical projects and internship questions", "Kerala and city-specific course searches"]
+  }
+]

@@ -21,6 +21,7 @@ describe("embedded page data", () => {
     ["/course-training/Diploma-in-warehouse-Management", 1],
     ["/course-training/Diploma-in-warehouse-Management/warehouse-course-in-kochi", 1],
     ["/course-training/agentic/ai/agentic-ai-course-kerala", 1],
+    ["/course-training/data-science-ai/best-data-science-course-in-kerala", 1],
     ["/ai-guides/rag", 1], ["/keyword-courses/rag", 1], ["/ai-courses/llm-course-kerala", 1],
   ]) {
     it(`${path} matches the live API`, async () => {
@@ -34,6 +35,20 @@ describe("embedded page data", () => {
       }
     });
   }
+
+  it("gives every AI topic keyword page its own title and description", async () => {
+    const { readFile, readdir } = await import("node:fs/promises");
+    const { keywordSeo } = await import("../src/answers.js");
+    const read = async (name) => JSON.parse(await readFile(new URL(`../data/${name}`, import.meta.url), "utf8"));
+    const [pages, topics, courses] = await Promise.all(["seo-topic-keyword-pages.json", "ai-course-topics.json", "courses.seed.json"].map(read));
+    const seo = pages.map((page) => keywordSeo(page, courses.find((c) => c.slug === topics.find((t) => t.slug === page.family).courseSlug), page.location));
+    assert.equal(new Set(seo.map((s) => s.title)).size, pages.length);
+    assert.equal(new Set(seo.map((s) => s.description)).size, pages.length);
+    // The sibling repo has a different folder name on the server.
+    for (const file of await readdir(new URL("../src/", import.meta.url))) {
+      assert.doesNotMatch(await readFile(new URL(`../src/${file}`, import.meta.url), "utf8"), /["'`]\.\.\/asb-ascend\/src/, file);
+    }
+  });
 
   it("links every section from every page without JavaScript", async () => {
     const html = String((await api.get("/faq")).body);
