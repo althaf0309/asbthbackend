@@ -1,0 +1,116 @@
+{
+  "corporate": {
+    "label": "Corporate Training",
+    "sections": [
+      {
+        "heading": "How corporate training works",
+        "paragraphs": [
+          "Corporate training is run for one organisation at a time. The current programme, Corporate AI Upskilling, takes 4-8 weeks and is built around your team's own workflows instead of generic examples. Teams finish with two or three working internal tools and a shared way of deciding where AI helps and where it does not.",
+          "Sessions can run at your office anywhere in Kerala, online for distributed teams, or as a mix of both. Each cohort is kept to 20 people so that everyone gets hands-on time. Larger teams are split across parallel batches."
+        ]
+      },
+      {
+        "heading": "Which teams it suits",
+        "items": [
+          "Operations and support teams handling repetitive document work",
+          "In-house developers adding AI features to existing systems",
+          "Managers deciding where AI is worth the investment"
+        ]
+      },
+      {
+        "heading": "What your team will work on",
+        "items": [
+          "Prompt design and structured output for repeatable results",
+          "Retrieval over your own documents and data",
+          "Connecting a model to an existing internal tool",
+          "Checking output quality, data handling and cost control"
+        ]
+      },
+      {
+        "heading": "Common questions from companies",
+        "faqs": [
+          { "q": "Will our data stay private?", "a": "We sign your NDA before any project scoping. The programme can also be run entirely on anonymised or synthetic data." },
+          { "q": "Does everyone need to know programming?", "a": "No. The cohort needs basic computer literacy, and at least one participant should be comfortable with Python." },
+          { "q": "How is the price decided?", "a": "It depends on cohort size, duration and whether delivery is on-site. Call +91 87147 73304 with your team size and preferred dates for a quote." }
+        ]
+      }
+    ]
+  },
+  "workshop": {
+    "label": "Workshops",
+    "sections": [
+      {
+        "heading": "What happens in a weekend workshop",
+        "paragraphs": [
+          "A workshop is for learning one skill by building one thing. The current one, the Weekend Agentic AI Workshop, takes two full days. You build an AI agent that plans its work and calls tools, then deploy it before the end of day two.",
+          "You leave with a live link and the source code. The workshop certificate is issued on completion of the deployed build. You can attend in the classroom near Technopark in Kazhakootam, Trivandrum, or join online."
+        ]
+      },
+      {
+        "heading": "Who should choose a workshop",
+        "items": [
+          "Developers who want a guided first agent build",
+          "Students preparing for AI interviews",
+          "Anyone who has read about AI agents but not built one"
+        ]
+      },
+      {
+        "heading": "What the two days cover",
+        "items": [
+          "What separates an agent from a single prompt",
+          "Tool calling and function schemas",
+          "Giving an agent memory and context",
+          "Handling failures, retries and loops",
+          "Deploying the agent so that it has a live URL"
+        ]
+      },
+      {
+        "heading": "Before you book a workshop",
+        "faqs": [
+          { "q": "Do I need AI experience?", "a": "No. The AI concepts are taught from scratch, but you should be comfortable writing basic Python." },
+          { "q": "What should I bring?", "a": "Bring a laptop with Python installed. API access is provided for the weekend, so there is nothing extra to buy." },
+          { "q": "Is a workshop enough, or do I need a full course?", "a": "A workshop gives you one guided build. If you are new to programming or want longer project practice, compare the full courses first. Call +91 87147 73304 for help choosing and for the next workshop date." }
+        ]
+      }
+    ]
+  },
+  "certification": {
+    "label": "Certification Tracks",
+    "sections": [
+      {
+        "heading": "What a certification track gives you",
+        "paragraphs": [
+          "A certification track follows an exam syllabus, so you study to a plan instead of on your own. The current track, SAP FICO, runs for 12 weeks with evening and weekend sessions. It is designed for people who are already working.",
+          "You practise configuration in a sandbox system and take mock exams throughout. Every participant gets their own sandbox login for the length of the track and four weeks afterwards. Sessions are available online and offline."
+        ]
+      },
+      {
+        "heading": "Who a certification track is for",
+        "items": [
+          "Accountants moving into ERP consulting",
+          "Working professionals preparing for certification",
+          "Finance graduates targeting SAP roles"
+        ]
+      },
+      {
+        "heading": "What the SAP FICO track covers",
+        "items": [
+          "General ledger, accounts payable and accounts receivable",
+          "Asset accounting and depreciation",
+          "Cost centres, profit centres and internal orders",
+          "Month-end and year-end close",
+          "Integration with materials management and sales",
+          "Exam patterns and mock papers"
+        ]
+      },
+      {
+        "heading": "Exam and eligibility questions",
+        "faqs": [
+          { "q": "Is the official exam included?", "a": "No. The track prepares you for the exam, which is booked, paid for and sat separately. We help with scheduling. You also receive an ASB Training Hub completion certificate." },
+          { "q": "What background do I need?", "a": "You need an accounting or finance background and time for evening or weekend sessions." },
+          { "q": "How do I get the fee and next batch date?", "a": "Call +91 87147 73304 or send an enquiry. Tell us about your accounting experience and whether you prefer online or classroom sessions." }
+        ]
+      }
+    ]
+  }
+}

@@ -1214,15 +1214,16 @@ const pageShell = ({ heading, intro, body = "", links = [] }) => `
   ${links.length ? `<nav aria-label="Related pages"><ul>${links.map((link) => `<li><a href="${escapeHtml(link.href)}">${escapeHtml(link.label)}</a></li>`).join("")}</ul></nav>` : ""}
 </main>${SITE_NAV}`;
 
-const catalogueShell = ({ heading, intro, items, prefix }) =>
+const catalogueShell = ({ heading, intro, items, prefix, after = "", links = [] }) =>
   pageShell({
     heading,
     intro,
+    links,
     body: `<section aria-label="${escapeHtml(heading)}"><ul>${items
       .map(
         (item) => `<li><article><h2><a href="${prefix}/${escapeHtml(item.slug)}">${escapeHtml(item.title)}</a></h2><p>${escapeHtml(item.description || item.excerpt || item.overview || "")}</p>${item.duration ? `<p>${escapeHtml(item.duration)} · ${escapeHtml(item.mode || "")}</p>` : ""}</article></li>`,
       )
-      .join("")}</ul></section>`,
+      .join("")}</ul></section>${after}`,
   });
 
 const detailShell = ({ heading, intro, content = "", sections = [], faqs = [], links = [] }) =>
@@ -1274,10 +1275,11 @@ const readCourseSitemapRoutes = async () => {
       loc: `/training/category/${category}`,
       priority: "0.8",
       changefreq: "weekly",
-      // A category page changes when any programme in it changes.
+      // A category page changes when its own text or any programme in it changes.
       lastmod: publishedTraining
         .filter((item) => item.category === category)
         .map((item) => (item.updatedAt || item.createdAt || "").slice(0, 10))
+        .concat(TRAINING_CATEGORY_CONTENT[category] ? TRAINING_CONTENT_UPDATED : [])
         .sort()
         .pop() || undefined,
     }));
@@ -1913,6 +1915,46 @@ const keywordPageAnswers = (page, course, place) => page && course
   ? { facts: courseFacts(course, place), answers: keywordAnswers(page, course, place), seo: keywordSeo(page, course, place) }
   : null;
 
+const topicTwinTitle = (page, label) => {
+  const base = page.title.replace(/\?$/, "");
+  const short = base.replace(/^What (?:are|is) the /i, "").replace(/^./, (c) => c.toUpperCase());
+  const options = [`${base} | ${label} | ASB`, `${base} | ${label}`, `${short} | ${label}`, `${short}: ${label}`];
+  return options.find((title) => title.length <= 60) || options.at(-1);
+};
+
+// Titles of the generated course pages. Blog posts are written in the admin and
+// several reuse one of these word for word.
+let landingTitles = { courses: "", titles: new Set() };
+const readLandingTitles = async () => {
+  const courses = (await readCourses()).filter((c) => c.published !== false);
+  const key = courses.map((c) => `${c.slug}:${c.updatedAt}:${c.duration}`).join("|");
+  if (landingTitles.titles.size && landingTitles.courses === key) return landingTitles.titles;
+  const bySlug = new Map(courses.map((c) => [c.slug, c]));
+  const keywordTitle = (page, slug, place) => (bySlug.has(slug) ? keywordSeo(page, bySlug.get(slug), place).title : seoPageTitle(page.title));
+  const topicCourse = new Map(AI_COURSE_TOPICS.map((t) => [t.slug, t.courseSlug]));
+  const titles = new Set([
+    ...AI_LANDING_PAGES.map((p) => `${p.title} | ASB Training Hub`),
+    ...AI_GUIDES.map((g) => guidePageSeo(g).title),
+    ...KEYWORD_COURSES.map((c) => keywordCoursePageSeo(c).title),
+    ...AI_COURSE_TOPICS.map((t) => seoPageTitle(t.title)),
+    ...SEO_TOPIC_KEYWORD_PAGES.map((p) => keywordTitle(p, topicCourse.get(p.family), p.location)),
+    ...SEO_AI_PAGES.map((p) => keywordTitle(p, KEYWORD_COURSE_SLUGS[p.family], SEO_AI_PLACES.find((x) => p.title.toLowerCase().includes(x.toLowerCase())))),
+    ...SEO_LOGISTICS_PAGES.map((p) => keywordTitle(p, KEYWORD_COURSE_SLUGS[p.family], p.location)),
+    ...SEO_PYTHON_PAGES.map((p) => keywordTitle(p, KEYWORD_COURSE_SLUGS.python, p.location)),
+  ].map((title) => title.toLowerCase()));
+  landingTitles = { courses: key, titles };
+  return titles;
+};
+
+/** The post as visitors get it: its search title never repeats a course page's. */
+const publicBlog = async (blog) => {
+  const title = blog.metaTitle || `${blog.title} | ASB Training Hub`;
+  if (!(await readLandingTitles()).has(title.toLowerCase())) return blog;
+  const base = title.replace(/\s*\|\s*ASB.*$/i, "").replace(/\?$/, "");
+  const question = /^(what|where|which|who|how|why|is|can|does) /i.test(base);
+  return { ...blog, metaTitle: `${base}${question ? "? A Short Guide" : ": What to Know"} | ASB` };
+};
+
 const ANSWER_RESOLVERS = {
   course: async (slug) => {
     const course = await publishedCourse(slug);
@@ -1925,7 +1967,16 @@ const ANSWER_RESOLVERS = {
   },
   "ai-topic": async (family, slug) => {
     const page = SEO_TOPIC_KEYWORD_PAGES.find((item) => item.family === family && item.slug === slug);
-    return page ? keywordPageAnswers(page, await publishedCourse(AI_COURSE_TOPICS.find((t) => t.slug === family)?.courseSlug), page.location) : null;
+    const topic = AI_COURSE_TOPICS.find((t) => t.slug === family);
+    const result = page ? keywordPageAnswers(page, await publishedCourse(topic?.courseSlug), page.location) : null;
+    // Some searches have a page here and under /course-training/<family>/ai.
+    // Both stay; this one names its topic so the two titles differ.
+    const twin = result && SEO_AI_PAGES.find((item) => item.slug === slug);
+    if (!twin) return result;
+    const twinTitle = (await resolveAnswers(`ai/${twin.family}/${slug}`))?.seo.title;
+    return twinTitle === result.seo.title
+      ? { ...result, seo: { ...result.seo, title: topicTwinTitle(page, topic.label) } }
+      : result;
   },
   python: async (slug) => {
     const page = SEO_PYTHON_PAGES.find((item) => item.slug === slug);
@@ -2010,7 +2061,7 @@ const pageData = async (pagePath) => {
     if (!second) data["/api/blogs?summary=1"] = posts.map(toBlogSummary);
     else {
       const post = posts.find((item) => item.slug === second);
-      if (post) data[`/api/blogs/${second}`] = post;
+      if (post) data[`/api/blogs/${second}`] = await publicBlog(post);
     }
   } else if (root === "locations" && third) {
     if (!fourth) await summaries("courses");
@@ -2637,7 +2688,7 @@ app.get("/blog/:slug", async (req, res, next) => {
     const image = blog.imageUrl || "/site-logo.png";
     const canonicalPath = `/blog/${blog.slug}`;
     const html = await renderSeoHtml({
-      title: blog.metaTitle || `${blog.title} | ASB Training Hub`,
+      title: (await publicBlog(blog)).metaTitle || `${blog.title} | ASB Training Hub`,
       description,
       keywords: blog.keywords || `${blog.title}, ASB Training Hub, training courses Kerala`,
       canonicalPath,
@@ -2952,6 +3003,28 @@ const TRAINING_CATEGORY_SEO = {
   },
 };
 
+// Mirrored in the frontend's src/data/trainingCategories.json.
+const TRAINING_CONTENT_UPDATED = "2026-12-08";
+const TRAINING_CATEGORY_CONTENT = JSON.parse(
+  await readFile(new URL("../data/training-categories.json", import.meta.url), "utf8"),
+);
+
+const trainingCategoryHtml = (category) =>
+  (TRAINING_CATEGORY_CONTENT[category]?.sections || [])
+    .map((section) => htmlSection(section.heading, [
+      htmlParagraphs(...(section.paragraphs || [])),
+      section.items ? `<ul>${section.items.map((item) => `<li>${escapeHtml(item)}</li>`).join("")}</ul>` : "",
+      ...(section.faqs || []).map((faq) => `<h3>${escapeHtml(faq.q)}</h3><p>${escapeHtml(faq.a)}</p>`),
+    ].join("")))
+    .join("");
+
+/** Links to the categories that have a programme; an empty category is a 404. */
+const trainingCategoryLinks = (programmes, except = "") =>
+  TRAINING_CATEGORIES.filter((id) => id !== except).flatMap((id) => {
+    const item = programmes.find((t) => t.published !== false && t.category === id);
+    return item ? [{ href: `/training/category/${id}`, label: item.categoryLabel || id }] : [];
+  });
+
 app.get("/training", async (_req, res, next) => {
   try {
     const programmes = (await readTraining()).filter((t) => t.published !== false);
@@ -2967,6 +3040,7 @@ app.get("/training", async (_req, res, next) => {
         intro: "Corporate training, workshops, certification tracks, bootcamps and live online training.",
         items: programmes,
         prefix: "/training",
+        links: trainingCategoryLinks(programmes),
       }),
       jsonLd: [
         breadcrumbList([
@@ -3003,7 +3077,8 @@ app.get("/training/category/:category", async (req, res, next) => {
     const { category } = req.params;
     if (!TRAINING_CATEGORIES.includes(category)) return next();
 
-    const programmes = (await readTraining()).filter(
+    const allProgrammes = await readTraining();
+    const programmes = allProgrammes.filter(
       (t) => t.published !== false && t.category === category,
     );
     const seo = TRAINING_CATEGORY_SEO[category];
@@ -3036,6 +3111,13 @@ app.get("/training/category/:category", async (req, res, next) => {
         intro: seo.description,
         items: programmes,
         prefix: "/training",
+        after: trainingCategoryHtml(category),
+        links: [
+          { href: "/training", label: "All training programmes" },
+          ...trainingCategoryLinks(allProgrammes, category),
+          { href: "/courses", label: "Browse full courses" },
+          { href: "/contact", label: "Ask about dates and fees" },
+        ],
       }),
       jsonLd: [
         breadcrumbList([
@@ -3165,6 +3247,10 @@ app.get("/training/:slug", async (req, res, next) => {
           { title: "Prerequisites", items: programme.prerequisites },
         ],
         faqs: programme.faqs || [],
+        links: [
+          { href: "/training", label: "All training programmes" },
+          ...trainingCategoryLinks(await readTraining()),
+        ],
       }),
       jsonLd,
     });
@@ -3226,7 +3312,7 @@ app.get("/api/blogs/:slug", async (req, res, next) => {
       if (moved) return res.redirect(301, `/api/blogs/${moved.slug}`);
     }
     if (!blog) return res.status(404).json({ error: "Blog not found." });
-    res.json(blog);
+    res.json(await publicBlog(blog));
   } catch (error) {
     next(error);
   }
